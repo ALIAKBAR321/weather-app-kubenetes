@@ -1,0 +1,70 @@
+
+
+# -----------------------------
+# Deployment for React Weather App with SigNoz Observability
+# -----------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weather-app
+  namespace: platform
+  labels:
+    app: weather-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: weather-app
+  template:
+    metadata:
+      labels:
+        app: weather-app
+      annotations:
+        # ✅ SigNoz log & metrics collection
+        signoz.io/collect_logs: "true"
+        signoz.io/collect_metrics: "true"
+    spec:
+      containers:
+        - name: weather-app
+          image: aliakbar999/weather-app:latest
+          ports:
+            - containerPort: 3000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          imagePullPolicy: Always
+          env:
+            # ✅ OpenTelemetry environment variables
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.name=weather-app"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://signoz-otel-collector.platform:4317"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "grpc"
+            - name: NODE_ENV
+              value: "production"
+
+---
+# -----------------------------
+# Service to expose the React app
+# -----------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: weather-app-service
+  namespace: platform
+  labels:
+    app: weather-app
+spec:
+  type: NodePort
+  selector:
+    app: weather-app
+  ports:
+    - protocol: TCP
+      port: 3000
+      targetPort: 3000
+      nodePort: 30007
